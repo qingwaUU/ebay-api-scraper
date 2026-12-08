@@ -1,0 +1,159 @@
+{
+  "name": "eBay New Listings Watch (Apify)",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## eBay New Listings Watch\nCalls the hosted eBay Scraper (official eBay Buy Browse API — no browser, no proxy) on Apify Store and emails you fresh listings for your niche.\n\n**Setup (2 minutes)**\n1. Create an n8n *Header Auth* credential named **Apify API Token**:\n   - Name: `Authorization`\n   - Value: `Bearer apify_api_XXXXXXXX` (console.apify.com/account/integrations)\n2. Edit `queries` / marketplace / price filters in the *Run Actor on Apify* node.\n3. Set your address in *Email digest* (requires an SMTP credential).\n\nActors (all powered by the official eBay API):\n- Search & details: https://apify.com/commanding_hotdog/ebay-api-scraper\n- New listings monitor: https://apify.com/commanding_hotdog/ebay-new-listings-monitor\n- Seller listings: https://apify.com/commanding_hotdog/ebay-seller-listings-scraper\n- Sold listings: https://apify.com/commanding_hotdog/ebay-sold-listings-scraper\n- Item details: https://apify.com/commanding_hotdog/ebay-item-details-scraper\n- Feedback: https://apify.com/commanding_hotdog/ebay-feedback-scraper\n\nTip: set `newItemsOnly` to true to output only item IDs never seen before (the actor remembers across runs).",
+        "height": 480,
+        "width": 400
+      },
+      "id": "note-ebay",
+      "name": "Sticky Note",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [-320, -440]
+    },
+    {
+      "parameters": {},
+      "id": "manual-trigger",
+      "name": "Manual Trigger",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [0, 0]
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "hours",
+              "hoursInterval": 6
+            }
+          ]
+        }
+      },
+      "id": "schedule-trigger",
+      "name": "Every 6 Hours",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [0, 220]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.apify.com/v2/acts/commanding_hotdog~ebay-api-scraper/run-sync-get-dataset-items?clean=true",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "{\n  \"mode\": \"search\",\n  \"queries\": [\"wireless headphones\"],\n  \"marketplace\": \"EBAY_US\",\n  \"conditions\": [\"NEW\"],\n  \"sort\": \"newlyListed\",\n  \"maxItems\": 25,\n  \"newItemsOnly\": true\n}",
+        "options": {
+          "timeout": 600000
+        }
+      },
+      "id": "run-actor",
+      "name": "Run Actor on Apify",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [260, 110],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "apify-token",
+          "name": "Apify API Token"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const items = $input.all().map(i => i.json);\nconst lines = items.map(it => `• ${it.title || it.itemId} — ${it.priceText || ''}\\n  ${it.itemWebUrl || ''}`);\nconst summary = `eBay watch — ${items.length} new listing(s)\\n\\n` + lines.join('\\n');\nreturn [{ json: { summary, count: items.length } }];"
+      },
+      "id": "build-digest",
+      "name": "Build digest",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [520, 110]
+    },
+    {
+      "parameters": {
+        "fromEmail": "digest@example.com",
+        "toEmail": "you@example.com",
+        "subject": "={{ 'eBay watch — ' + $now.format('yyyy-MM-dd HH:mm') }}",
+        "emailFormat": "text",
+        "text": "={{ $json.summary }}",
+        "options": {}
+      },
+      "id": "email-digest",
+      "name": "Email digest",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [780, 110],
+      "onError": "continueRegularOutput",
+      "credentials": {
+        "smtp": {
+          "id": "REPLACE_WITH_YOUR_SMTP",
+          "name": "SMTP account"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Manual Trigger": {
+      "main": [
+        [
+          {
+            "node": "Run Actor on Apify",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Every 6 Hours": {
+      "main": [
+        [
+          {
+            "node": "Run Actor on Apify",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Run Actor on Apify": {
+      "main": [
+        [
+          {
+            "node": "Build digest",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build digest": {
+      "main": [
+        [
+          {
+            "node": "Email digest",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {}
+}
