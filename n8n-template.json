@@ -3,15 +3,63 @@
   "nodes": [
     {
       "parameters": {
-        "content": "## eBay New Listings Watch\nCalls the hosted eBay Scraper (official eBay Buy Browse API — no browser, no proxy) on Apify Store and emails you fresh listings for your niche.\n\n**Setup (2 minutes)**\n1. Create an n8n *Header Auth* credential named **Apify API Token**:\n   - Name: `Authorization`\n   - Value: `Bearer apify_api_XXXXXXXX` (console.apify.com/account/integrations)\n2. Edit `queries` / marketplace / price filters in the *Run Actor on Apify* node.\n3. Set your address in *Email digest* (requires an SMTP credential).\n\nActors (all powered by the official eBay API):\n- Search & details: https://apify.com/commanding_hotdog/ebay-api-scraper\n- New listings monitor: https://apify.com/commanding_hotdog/ebay-new-listings-monitor\n- Seller listings: https://apify.com/commanding_hotdog/ebay-seller-listings-scraper\n- Sold listings: https://apify.com/commanding_hotdog/ebay-sold-listings-scraper\n- Item details: https://apify.com/commanding_hotdog/ebay-item-details-scraper\n- Feedback: https://apify.com/commanding_hotdog/ebay-feedback-scraper\n\nTip: set `newItemsOnly` to true to output only item IDs never seen before (the actor remembers across runs).",
-        "height": 480,
-        "width": 400
+        "content": "## eBay New Listings Watch (Apify)\nCalls the hosted **ebay-api-scraper** Actor on Apify and emails you a digest.\n\nEdit `queries`, `marketplace`, `conditions`, `sort` and `maxItems` in the JSON body. `newItemsOnly: true` keeps a seen-state so you receive — and pay for — only fresh listings.\n\nActor: https://apify.com/commanding_hotdog/ebay-api-scraper",
+        "height": 380,
+        "width": 380
       },
-      "id": "note-ebay",
+      "id": "note-overview",
       "name": "Sticky Note",
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
-      "position": [-320, -440]
+      "position": [
+        -320,
+        -340
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## 1. Triggers\n`Manual Trigger` — fires once when you click *Execute workflow* (use it to test).\n\n`Schedule Trigger` — runs every 6 hours by default; change timing in the node's settings.",
+        "height": 160,
+        "width": 300
+      },
+      "id": "note-trigger",
+      "name": "Sticky Note1",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -60,
+        430
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## 2. Run Actor on Apify\nCalls the hosted **ebay-api-scraper** Actor (pay-per-event).\n\n**Credential needed:** n8n *Header Auth* named `Apify API Token`:\n- Name: `Authorization`\n- Value: `Bearer apify_api_XXXX` (console.apify.com → Integrations)\n\nEdit `queries`, `marketplace`, `conditions`, `sort` and `maxItems` in the JSON body. `newItemsOnly: true` keeps a seen-state so you receive — and pay for — only fresh listings.",
+        "height": 250,
+        "width": 330
+      },
+      "id": "note-apify",
+      "name": "Sticky Note2",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        260,
+        -190
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## 3. Email digest\nRequires an n8n *SMTP* credential.\n\nReplace `YOUR_EMAIL_HERE` with your address in both **From** and **To**.\n\nThis node is set to *continue on error*, so a mail failure never blocks the workflow.",
+        "height": 230,
+        "width": 330
+      },
+      "id": "note-email",
+      "name": "Sticky Note3",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        780,
+        -190
+      ]
     },
     {
       "parameters": {},
@@ -19,7 +67,10 @@
       "name": "Manual Trigger",
       "type": "n8n-nodes-base.manualTrigger",
       "typeVersion": 1,
-      "position": [0, 0]
+      "position": [
+        0,
+        0
+      ]
     },
     {
       "parameters": {
@@ -36,7 +87,10 @@
       "name": "Every 6 Hours",
       "type": "n8n-nodes-base.scheduleTrigger",
       "typeVersion": 1.2,
-      "position": [0, 220]
+      "position": [
+        0,
+        220
+      ]
     },
     {
       "parameters": {
@@ -64,7 +118,10 @@
       "name": "Run Actor on Apify",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
-      "position": [260, 110],
+      "position": [
+        260,
+        110
+      ],
       "credentials": {
         "httpHeaderAuth": {
           "id": "apify-token",
@@ -81,12 +138,15 @@
       "name": "Build digest",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
-      "position": [520, 110]
+      "position": [
+        520,
+        110
+      ]
     },
     {
       "parameters": {
-        "fromEmail": "digest@example.com",
-        "toEmail": "you@example.com",
+        "fromEmail": "YOUR_EMAIL_HERE",
+        "toEmail": "YOUR_EMAIL_HERE",
         "subject": "={{ 'eBay watch — ' + $now.format('yyyy-MM-dd HH:mm') }}",
         "emailFormat": "text",
         "text": "={{ $json.summary }}",
@@ -96,7 +156,10 @@
       "name": "Email digest",
       "type": "n8n-nodes-base.emailSend",
       "typeVersion": 2.1,
-      "position": [780, 110],
+      "position": [
+        780,
+        110
+      ],
       "onError": "continueRegularOutput",
       "credentials": {
         "smtp": {
